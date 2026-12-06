@@ -51,22 +51,28 @@ Android Auto dépendent d'Android.
 
 ## 3. Sécurité : lecture seule garantie par construction
 
-1. **Type scellé** : `RawTransport.write()` n'est appelé que par `ElmSession`, qui
-   n'accepte qu'un `GuardedCommand`, construit uniquement par `CommandGuard.check()`
-   (constructeur `internal`). La console debug passe par le même chemin : impossible de
-   contourner la garde, même en mode brut.
+Implémentation : `obd/transport/src/main/kotlin/dev/redline/obd/transport/CommandGuard.kt`.
+
+1. **Au niveau du transport** : `ObdConnection.write()` (Bluetooth Classic, BLE, simulateur)
+   n'accepte qu'un `GuardedCommand`, dont le constructeur est `internal` au module transport.
+   Seul `CommandGuard.check()` peut en fabriquer un. La console debug passe par le même
+   chemin : impossible de contourner la garde, même en mode brut.
 2. **Liste blanche, pas liste noire** :
-   - Commandes AT : liste fermée (`Z, D, E0/1, L0/1, S0/1, H0/1, SP x, TP x, SH xxx(xxxxx),
-     CRA, AR, CAF0/1, ST xx, AT0/1/2, RV, DP, DPN, I, @1, FC SH/SD/SM`, etc.). Tout le reste
-     est refusé (`ATMA`, `ATBRD`, `ATPP`, `ATWS`…).
-   - Requêtes hex : services autorisés **`01`** (données courantes), **`09`** (VIN/infos
-     véhicule) et **`22`** (ReadDataByIdentifier, longueur exacte `22 XX XX`, éventuellement
-     plusieurs DID). Optionnel désactivé par défaut : `10 01` (retour en session par défaut).
-   - Refus explicite et testé de `04`, `14`, `2E`, `31`, `11`, `27`, `10 02/03/…`, `2F`, `3B`,
-     `28`, `85`, `34–37`, et de tout service non listé.
+   - Requêtes véhicule : `01` (1 à 6 PID), `09` (1 PID), `22` (1 à 3 DID), `10 01` exactement.
+     Tout autre service est refusé (`04`, `14`, `2E`, `31`, `11`, `27`, `10 xx≠01`, `2F`, `3E`…).
+   - Commandes AT : liste fermée de réglages de l'interface. Refus notables :
+     - `ATCAF0` : sans formatage automatique, l'octet PCI devient libre et `01 11` serait
+       en réalité une requête `11` (ECUReset) déguisée en mode 01 ;
+     - `ATFCSD` autorisé uniquement pour une trame de contrôle de flux `30 xx xx`
+       (sinon on pourrait forger n'importe quelle trame) ;
+     - `ATWM`/`ATSW` (messages périodiques émis sur le bus), `ATPP` (EEPROM du dongle),
+       `ATBRD`, `ATMA`, `ATBI`, `ATCF/ATCM`, commandes `ST…`.
+   - Ligne vide refusée : pour un ELM327, un retour chariot seul répète la dernière commande.
    - Normalisation avant contrôle : majuscules, suppression des espaces, refus de tout
-     caractère hors `[0-9A-F]`/AT, refus des `\r` embarqués (pas de commandes chaînées).
-3. Tests unitaires exhaustifs sur la garde (y compris des tentatives de contournement).
+     caractère de contrôle (`\r`, `\n`, NUL) : pas de commandes chaînées.
+3. Tests unitaires exhaustifs (`CommandGuardTest`) : les 256 services, les 256
+   sous-fonctions de `10`, tentatives de contournement ; et un test de session vérifiant
+   qu'une commande refusée n'atteint jamais le dongle.
 
 ## 4. Couche OBD
 
