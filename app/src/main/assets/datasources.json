@@ -1,0 +1,88 @@
+{
+  "version": 1,
+  "elm": {
+    "protocol": "6",
+    "fallbackProtocol": "0",
+    "timeoutMs": 500,
+    "multiPid": true
+  },
+  "signals": [
+    {
+      "id": "rpm",
+      "unit": "rpm",
+      "pollMs": 0,
+      "sources": [
+        { "type": "pid", "pid": "0C", "formula": "(A*256+B)/4" }
+      ]
+    },
+    {
+      "id": "torque_actual_pct",
+      "unit": "%",
+      "pollMs": 0,
+      "comment": "Couple réel en % du couple de référence (SAE : A-125).",
+      "sources": [
+        { "type": "pid", "pid": "62", "formula": "A-125" }
+      ]
+    },
+    {
+      "id": "torque_ref",
+      "unit": "Nm",
+      "once": true,
+      "comment": "Couple de référence moteur, constant : lu une fois à la connexion.",
+      "sources": [
+        { "type": "pid", "pid": "63", "formula": "A*256+B" }
+      ]
+    },
+    {
+      "id": "torque",
+      "unit": "Nm",
+      "pollMs": 0,
+      "sources": [
+        { "type": "derived", "formula": "torque_actual_pct/100*torque_ref" },
+        {
+          "type": "uds",
+          "enabled": false,
+          "header": "7E0",
+          "rxHeader": "7E8",
+          "did": "TODO",
+          "formula": "TODO",
+          "comment": "Couple réel, calculateur d'injection. DID et formule à relever dans DDT4all. En-têtes 7E0/7E8 à confirmer."
+        }
+      ]
+    },
+    {
+      "id": "coolant",
+      "unit": "°C",
+      "pollMs": 3000,
+      "sources": [
+        { "type": "pid", "pid": "05", "formula": "A-40" }
+      ]
+    },
+    {
+      "id": "oil_temp",
+      "unit": "°C",
+      "pollMs": 3000,
+      "sources": [
+        { "type": "pid", "pid": "5C", "formula": "A-40" },
+        {
+          "type": "uds",
+          "enabled": false,
+          "header": "7E0",
+          "rxHeader": "7E8",
+          "did": "TODO",
+          "formula": "TODO",
+          "comment": "Température d'huile estimée, calculateur d'injection. DID et formule à relever dans DDT4all."
+        }
+      ]
+    },
+    {
+      "id": "battery",
+      "unit": "V",
+      "pollMs": 2000,
+      "sources": [
+        { "type": "at", "cmd": "ATRV" },
+        { "type": "pid", "pid": "42", "formula": "(A*256+B)/1000" }
+      ]
+    }
+  ]
+}
