@@ -121,6 +121,9 @@ Implémentation : `obd/transport/src/main/kotlin/dev/redline/obd/transport/Comma
   aiguille pilotée par un ressort amorti critique, intégré à chaque vsync (60 fps,
   `Choreographer`). Résultat : mouvement fluide, sans dépassement ni retard notable.
 - Peak hold : maintien 3 s, puis décroissance douce (configurable).
+- Simulation : `SimulatedVehicle` (200 ch / 400 Nm, cycle de conduite, montée en température
+  accélérée) répond derrière le faux ELM327 : en mode simulation toute la chaîne tourne
+  (liste blanche, parsing, polling, repli des sources), pas seulement le rendu.
 - Couleur d'arc : interpolation cyan → orange → rouge selon la fraction d'échelle.
 
 ## 6. Rendu et Android Auto

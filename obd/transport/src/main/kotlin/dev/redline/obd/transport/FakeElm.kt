@@ -15,6 +15,8 @@ class FakeElm(
     /** Taille des morceaux renvoyés (pour tester la reconstitution des trames). */
     private val chunkSize: Int = Int.MAX_VALUE,
     var voltage: Double = 12.6,
+    /** Temps de traitement simulé de chaque commande (un vrai ELM327 en CAN : 30–60 ms). */
+    private val latencyMs: Long = 0,
 ) : ObdTransport {
 
     /** Comportement du véhicule simulé. */
@@ -25,6 +27,9 @@ class FakeElm(
          * @return réponses des calculateurs, ou une erreur ELM.
          */
         fun answer(request: String, header: String): Reply
+
+        /** Tension mesurée par `ATRV` ; `null` = valeur fixe [FakeElm.voltage]. */
+        fun voltage(): Double? = null
     }
 
     sealed interface Reply {
@@ -80,6 +85,8 @@ class FakeElm(
         override suspend fun write(command: GuardedCommand) {
             if (!isOpen) throw TransportException("Connexion fermée")
             received += command.text
+            if (latencyMs > 0) kotlinx.coroutines.delay(latencyMs)
+            if (!isOpen) return
             val out = process(command.text) ?: return
             val bytes = out.toByteArray(Charsets.US_ASCII)
             bytes.asList().chunked(chunkSize).forEach { channel.trySend(it.toByteArray()) }
@@ -107,7 +114,7 @@ class FakeElm(
             c == "Z" -> { echo = true; linefeeds = true; spaces = true; headers = false; protocol = "0"; protocolLocked = false; txHeader = "7DF"; return "\nELM327 v1.5" }
             c == "D" -> { echo = true; spaces = true; headers = false; return "OK" }
             c == "I" -> return "ELM327 v1.5"
-            c == "RV" -> return "%.1fV".format(java.util.Locale.ROOT, voltage)
+            c == "RV" -> return "%.1fV".format(java.util.Locale.ROOT, vehicle.voltage() ?: voltage)
             c == "DPN" -> return if (protocolLocked) protocol else "A$protocol"
             c == "DP" -> return "ISO 15765-4 (CAN 11/500)"
             c.length == 2 && c[0] in "ELSH" && c[1] in "01" -> {
