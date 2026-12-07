@@ -55,6 +55,7 @@ class DashSession : Session(), DefaultLifecycleObserver {
         frames = ctx.hub.newFrameSource()
         driver = DashboardSurfaceDriver(renderer, frames::frame)
         ctx.hub.acquire()
+        dev.redline.app.TelemetryService.startIfNeeded(ctx)
         lifecycle.addObserver(this)
         ctx.getCarService(AppManager::class.java).setSurfaceCallback(surfaceCallback)
         return DashScreen(ctx, onResetPeaks = { frames.resetPeaks() })

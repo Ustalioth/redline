@@ -23,6 +23,7 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback {
     private lateinit var renderer: DashboardRenderer
     private lateinit var surfaceView: SurfaceView
     private var insets = Rect()
+    private lateinit var frames: TelemetryHub.FrameSource
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -34,10 +35,11 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback {
         }
 
         renderer = DashboardRenderer(DashFonts.load(this))
-        val frames = hub.newFrameSource()
+        frames = hub.newFrameSource()
         driver = DashboardSurfaceDriver(renderer, frames::frame)
         surfaceView = SurfaceView(this)
         surfaceView.holder.addCallback(this)
+        surfaceView.setOnClickListener { showMenu() }
         setContentView(surfaceView)
 
         // Zone stable = écran moins encoche et barres système.
@@ -47,7 +49,29 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback {
             updateStableArea()
             wi
         }
+    }
+
+    private fun showMenu() {
+        val items = arrayOf("Connexion au dongle…", "Remettre les pics à zéro")
+        android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setItems(items) { _, which ->
+                when (which) {
+                    0 -> startActivity(android.content.Intent(this, ConnectionActivity::class.java))
+                    1 -> frames.resetPeaks()
+                }
+            }
+            .show()
+    }
+
+    override fun onStart() {
+        super.onStart()
         hub.acquire()
+        TelemetryService.startIfNeeded(this)
+    }
+
+    override fun onStop() {
+        hub.release()
+        super.onStop()
     }
 
     private fun updateStableArea() {
@@ -76,11 +100,6 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback {
     override fun onPause() {
         driver.stop()
         super.onPause()
-    }
-
-    override fun onDestroy() {
-        hub.release()
-        super.onDestroy()
     }
 
     override fun surfaceCreated(holder: SurfaceHolder) = Unit

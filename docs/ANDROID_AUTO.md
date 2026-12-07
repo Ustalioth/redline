@@ -91,7 +91,22 @@ Les fichiers de `config/` couvrent les cas à vérifier :
 
 1. Brancher le téléphone (ou Android Auto sans fil si la Talisman et le téléphone le permettent).
 2. Ouvrir Redline depuis le lanceur Android Auto.
-3. Tant que le Bluetooth OBD n'est pas en place (étape 6), l'app reste en simulation.
+3. Le choix simulation / dongle se fait sur le téléphone (toucher le tableau de bord →
+   *Connexion au dongle…*) ; il est mémorisé et s'applique aussi à Android Auto.
+
+## 5. Connexion au dongle (iCar Pro 2S)
+
+- **Bluetooth Classic** : appairer le dongle dans les réglages Bluetooth du téléphone
+  (code 1234 ou 0000), puis le choisir dans la liste « Appareils appairés ».
+- **BLE** : pas d'appairage ; contact mis, lancer « Rechercher » et toucher le dongle.
+  Le service GATT et les caractéristiques sont détectés automatiquement ; le profil retenu
+  est écrit dans le journal de l'écran Connexion.
+- Permissions demandées : *Appareils à proximité* (Bluetooth) et notifications.
+- Une notification « Redline · connecté » indique que la connexion est maintenue écran
+  éteint (service au premier plan). Elle s'arrête une minute après la fermeture du dernier
+  écran, ou via son bouton « Arrêter ».
+- Dongle endormi, Bluetooth coupé, contact coupé : l'app réessaie seule (1 s → 30 s) et
+  l'indicateur en haut à gauche du tableau de bord affiche la raison.
 
 ## Ce que fait l'app côté Android Auto
 

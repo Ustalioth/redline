@@ -5,6 +5,7 @@ coroutines = "1.10.2"
 serialization = "1.9.0"
 junit = "5.11.4"
 carApp = "1.7.0"
+lifecycle = "2.9.4"
 robolectric = "4.16"
 junit4 = "4.13.2"
 androidxTestCore = "1.7.0"
@@ -21,6 +22,7 @@ junit-launcher = { module = "org.junit.platform:junit-platform-launcher" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 junit4 = { module = "junit:junit", version.ref = "junit4" }
 androidx-test-core = { module = "androidx.test:core", version.ref = "androidxTestCore" }
+androidx-lifecycle-runtime = { module = "androidx.lifecycle:lifecycle-runtime-ktx", version.ref = "lifecycle" }
 androidx-car-app-testing = { module = "androidx.car.app:app-testing", version.ref = "carApp" }
 androidx-car-app = { module = "androidx.car.app:app", version.ref = "carApp" }
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
