@@ -37,7 +37,7 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback {
         renderer = DashboardRenderer(DashFonts.load(this))
         frames = hub.newFrameSource()
         // Les réglages (échelles) sont relus à chaque image : un changement s'applique tout de suite.
-        driver = DashboardSurfaceDriver(renderer) { now -> renderer.settings = hub.settings; frames.frame(now) }
+        driver = DashboardSurfaceDriver(renderer) { now -> renderer.settings = hub.settings; renderer.style = hub.dashStyle; frames.frame(now) }
         surfaceView = SurfaceView(this)
         surfaceView.holder.addCallback(this)
         surfaceView.setOnClickListener { showMenu() }

@@ -60,6 +60,8 @@ data class DashTheme(
     val peak: Int,
     /** Intensité des lueurs (0 = aucune). */
     val glow: Float,
+    /** Thème de nuit (le style Sport en déduit sa propre palette). */
+    val night: Boolean,
 ) {
     companion object {
         val NIGHT = DashTheme(
@@ -74,6 +76,7 @@ data class DashTheme(
             textDim = 0xFF6F7B8A.toInt(),
             peak = 0xFFFFFFFF.toInt(),
             glow = 1f,
+            night = true,
         )
         val DAY = DashTheme(
             name = "jour",
@@ -87,6 +90,7 @@ data class DashTheme(
             textDim = 0xFF9AA6B5.toInt(),
             peak = 0xFFFFFFFF.toInt(),
             glow = 0.45f,
+            night = false,
         )
     }
 }

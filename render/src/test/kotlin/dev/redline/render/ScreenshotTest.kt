@@ -59,7 +59,11 @@ class ScreenshotTest {
     }
 
     private fun shoot(name: String, w: Int, h: Int, frame: DashboardFrame, theme: DashTheme = DashTheme.NIGHT, stable: Box = Box(0f, 0f, w.toFloat(), h.toFloat()), source: String = "SIM") {
-        val renderer = DashboardRenderer(fonts).apply { this.theme = theme; sourceLabel = source }
+        for (style in DashStyle.entries) shoot("${style.name.lowercase()}_$name", style, w, h, frame, theme, stable, source)
+    }
+
+    private fun shoot(name: String, style: DashStyle, w: Int, h: Int, frame: DashboardFrame, theme: DashTheme, stable: Box, source: String) {
+        val renderer = DashboardRenderer(fonts).apply { this.style = style; this.theme = theme; sourceLabel = source }
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         renderer.draw(Canvas(bmp), w, h, stable, frame)
         val file = File(outDir, "$name.png")

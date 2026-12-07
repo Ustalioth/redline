@@ -58,6 +58,15 @@ class TelemetryHub(private val context: Context) {
     @Volatile var settings: DashboardSettings = settingsStore.load()
         private set
 
+    /** Style du tableau de bord (lu à chaque image : gardé en mémoire). */
+    @Volatile var dashStyle: dev.redline.render.DashStyle = settingsStore.dashStyle
+        private set
+
+    fun updateDashStyle(style: dev.redline.render.DashStyle) {
+        settingsStore.dashStyle = style
+        dashStyle = style
+    }
+
     fun updateSettings(s: DashboardSettings) {
         settingsStore.save(s)
         settings = s

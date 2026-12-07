@@ -7,11 +7,17 @@ Bluetooth** (Vgate iCar Pro 2S) sur la prise OBD-II.
 Application personnelle, installée hors Play Store (sideload). **Lecture seule** : elle ne peut
 rien écrire, effacer ni reprogrammer dans les calculateurs.
 
-![Android Auto, 800×480](docs/screenshots/car_800x480_night.png)
+![Android Auto, 800×480, style Sport](docs/screenshots/sport_car_800x480_night.png)
 
 | Écran large | Moteur froid | Téléphone |
 |---|---|---|
-| ![](docs/screenshots/car_1920x720_night.png) | ![](docs/screenshots/car_1280x720_cold.png) | ![](docs/screenshots/phone_1080x2400_portrait.png) |
+| ![](docs/screenshots/sport_car_1920x720_night.png) | ![](docs/screenshots/sport_car_1280x720_cold.png) | ![](docs/screenshots/sport_phone_1080x2400_portrait.png) |
+
+Deux styles au choix dans les Réglages : **Sport** (par défaut : cadrans à aiguille, lunette
+métallique, zone rouge, chiffres italiques) et **Néon** (arcs lumineux cyan → rouge,
+[aperçu](docs/screenshots/neon_car_800x480_night.png)).
+
+Icône : ![icône](docs/screenshots/icon.png)
 
 ## Sommaire
 
@@ -30,9 +36,10 @@ rien écrire, effacer ni reprogrammer dans les calculateurs.
 
 ## Fonctionnalités
 
-- **Jauges principales** : puissance (ch, avec kW) et couple (Nm), arc lumineux 270° dont la
-  couleur suit la charge (cyan → orange → rouge), valeur numérique au centre, repère de pic qui
-  retombe doucement après 3 s. Animation à 60 fps entre des échantillons à 5–20 Hz.
+- **Jauges principales** : puissance (ch, avec kW) et couple (Nm), cadran 270° avec aiguille,
+  zone rouge en fin d'échelle et traînée lumineuse dont la couleur suit la charge (argent →
+  ambre → rouge), valeur numérique au centre, repère de pic qui retombe doucement après 3 s.
+  Animation à 60 fps entre des échantillons à 5–20 Hz.
 - **Puissance calculée** : `P(kW) = C(Nm) × tr/min × 2π / 60 / 1000`, `ch = kW × 1,3596`.
   Le régime sert au calcul mais n'est pas affiché ; le couple négatif (frein moteur) est affiché à 0.
 - **Infos secondaires** : eau, huile, batterie, avec zones de couleur configurables
@@ -199,7 +206,7 @@ Toucher le tableau de bord sur le téléphone ouvre le menu :
 - **Connexion au dongle…** : source des données, choix du dongle, état et journal.
 - **Console debug…** : voir ci-dessous.
 - **Réglages…** : échelles (220 ch / 450 Nm par défaut), durée du pic, seuils de couleur
-  eau/huile/batterie, thème du téléphone, fichier de config.
+  eau/huile/batterie, style (Sport/Néon), thème du téléphone, fichier de config.
 - **Remettre les pics à zéro** (aussi disponible dans Android Auto : bouton *Pics ↺*).
 
 ### Console debug
@@ -348,6 +355,6 @@ Plan détaillé et choix techniques : [docs/PLAN.md](docs/PLAN.md).
 
 ## Licences
 
-- Polices **Orbitron** et **Rajdhani** : SIL Open Font License 1.1, voir
+- Polices **Orbitron** et **Rajdhani** (SemiBold, Bold) : SIL Open Font License 1.1, voir
   [`third_party/fonts/LICENSE-OFL.txt`](third_party/fonts/LICENSE-OFL.txt).
 - Le reste du code est un projet personnel.

@@ -71,6 +71,12 @@ class ConsoleSettingsTest {
         c.pause().stop().destroy()
     }
 
+    @Test fun `style Sport par defaut et choix memorise`() {
+        assertEquals(dev.redline.render.DashStyle.SPORT, app.hub.dashStyle)
+        app.hub.updateDashStyle(dev.redline.render.DashStyle.NEON)
+        assertEquals(dev.redline.render.DashStyle.NEON, SettingsStore(app).dashStyle)
+    }
+
     @Test fun `config personnalisee invalide ignoree puis valide appliquee`() {
         val hub = app.hub
         hub.overrideFile.parentFile?.mkdirs()

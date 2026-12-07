@@ -48,6 +48,22 @@ class SettingsActivity : AppCompatActivity() {
             Toast.makeText(this, "Valeurs par défaut rétablies", Toast.LENGTH_SHORT).show()
         })
 
+        root.addView(section("Style du tableau de bord"))
+        val styles = RadioGroup(this)
+        dev.redline.render.DashStyle.entries.forEach { st ->
+            styles.addView(RadioButton(this).apply {
+                id = android.view.View.generateViewId()
+                text = when (st) {
+                    dev.redline.render.DashStyle.SPORT -> "Sport : cadrans à aiguille, zone rouge"
+                    dev.redline.render.DashStyle.NEON -> "Néon : arcs lumineux cyan"
+                }
+                setTextColor(android.graphics.Color.WHITE)
+                isChecked = hub.dashStyle == st
+                setOnClickListener { hub.updateDashStyle(st) }
+            })
+        }
+        root.addView(styles)
+
         root.addView(section("Thème du téléphone"))
         root.addView(text("Dans Android Auto, le thème suit toujours la voiture (jour/nuit).", 13f, dim = true))
         val themes = RadioGroup(this)

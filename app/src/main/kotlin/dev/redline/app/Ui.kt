@@ -17,8 +17,8 @@ import androidx.core.view.WindowInsetsCompat
 
 /** Petites briques d'interface (écrans utilitaires construits en code, thème sombre). */
 object Ui {
-    const val BG = 0xFF0B0F15.toInt()
-    const val ACCENT = 0xFF00E5FF.toInt()
+    const val BG = 0xFF0A0B0D.toInt()
+    const val ACCENT = 0xFFFF2A1A.toInt()
     const val DIM = 0xFF8A96A6.toInt()
     const val ERROR = 0xFFFF5252.toInt()
 

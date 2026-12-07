@@ -52,6 +52,10 @@ class SettingsStore(context: Context) {
 
     fun reset() = prefs.edit().clear().apply()
 
+    var dashStyle: dev.redline.render.DashStyle
+        get() = runCatching { dev.redline.render.DashStyle.valueOf(prefs.getString("dashStyle", null)!!) }.getOrDefault(dev.redline.render.DashStyle.SPORT)
+        set(v) = prefs.edit().putString("dashStyle", v.name).apply()
+
     var phoneTheme: PhoneTheme
         get() = runCatching { PhoneTheme.valueOf(prefs.getString("phoneTheme", null)!!) }.getOrDefault(PhoneTheme.AUTO)
         set(v) = prefs.edit().putString("phoneTheme", v.name).apply()

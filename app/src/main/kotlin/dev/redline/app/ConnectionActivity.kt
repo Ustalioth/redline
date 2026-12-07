@@ -60,7 +60,7 @@ class ConnectionActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(16), dp(20), dp(24)) }
-        val scroll = ScrollView(this).apply { addView(root); setBackgroundColor(0xFF0B0F15.toInt()) }
+        val scroll = ScrollView(this).apply { addView(root); setBackgroundColor(Ui.BG) }
         setContentView(scroll)
         ViewCompat.setOnApplyWindowInsetsListener(scroll) { v, wi ->
             val i = wi.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
@@ -211,7 +211,7 @@ class ConnectionActivity : AppCompatActivity() {
                 append("\n   ").append(d.address)
                 extra?.let { append("  ·  ").append(it) }
             }
-            setTextColor(if (current) 0xFF00E5FF.toInt() else Color.WHITE)
+            setTextColor(if (current) Ui.ACCENT else Color.WHITE)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
             setPadding(0, dp(10), 0, dp(10))
             setOnClickListener { choose(d) }
@@ -241,7 +241,7 @@ class ConnectionActivity : AppCompatActivity() {
     }
 
     private fun section(s: String) = text(s.uppercase(), 13f, bold = true).apply {
-        setTextColor(0xFF00E5FF.toInt()); letterSpacing = 0.1f; setPadding(0, dp(22), 0, dp(4))
+        setTextColor(Ui.ACCENT); letterSpacing = 0.1f; setPadding(0, dp(22), 0, dp(4))
     }
 
     private fun radio(s: String, id: Int) = RadioButton(this).apply {
