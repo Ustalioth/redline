@@ -1,5 +1,13 @@
 # Redline — plan d'architecture
 
+> **État** : étapes 0 à 8 réalisées. Reste à valider dans la voiture : débit réel, PID
+> supportés par la Talisman et DID Renault (voir le README, « Compléter le fichier de config »).
+>
+> Écarts par rapport au plan initial :
+> - la liste blanche est dans `:obd:transport` (au niveau du transport) plutôt que `:obd:elm` ;
+> - la console prend un verrou de bus partagé avec le polling (séquences `ATSH` + `22` atomiques) ;
+> - `datasources.json` peut être remplacé sans recompiler (stockage de l'app, `adb push`).
+
 Tableau de bord Android Auto (OBD-II) pour Renault Talisman 2.0 Blue dCi, app perso installée en sideload.
 
 ## 1. Vue d'ensemble
