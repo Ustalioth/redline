@@ -34,7 +34,8 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback {
         }
 
         renderer = DashboardRenderer(DashFonts.load(this))
-        driver = DashboardSurfaceDriver(renderer, hub.newFrameSource())
+        val frames = hub.newFrameSource()
+        driver = DashboardSurfaceDriver(renderer, frames::frame)
         surfaceView = SurfaceView(this)
         surfaceView.holder.addCallback(this)
         setContentView(surfaceView)
@@ -46,7 +47,7 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback {
             updateStableArea()
             wi
         }
-        hub.start()
+        hub.acquire()
     }
 
     private fun updateStableArea() {
@@ -78,7 +79,7 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback {
     }
 
     override fun onDestroy() {
-        if (isFinishing) hub.stop()
+        hub.release()
         super.onDestroy()
     }
 

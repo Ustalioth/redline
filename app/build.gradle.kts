@@ -55,5 +55,6 @@ dependencies {
     testImplementation(libs.junit4)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
+    testImplementation(libs.androidx.car.app.testing)
     robolectricRuntime("org.robolectric:android-all-instrumented:15-robolectric-13954326-i7")
 }

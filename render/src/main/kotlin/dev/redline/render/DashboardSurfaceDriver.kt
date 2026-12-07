@@ -19,6 +19,7 @@ class DashboardSurfaceDriver(
     private var width = 0
     private var height = 0
     private var stable: Rect? = null
+    private var visible: Rect? = null
     private var running = false
 
     fun setSurface(surface: Surface?, width: Int, height: Int) {
@@ -28,9 +29,24 @@ class DashboardSurfaceDriver(
         schedule()
     }
 
-    /** Zone stable (Android Auto) ; `null` = toute la surface. */
+    /**
+     * Zone stable (Android Auto `onStableAreaChanged`) : jamais recouverte par l'interface
+     * de l'hôte. Le contenu important y est placé. `null` = repli sur la zone visible.
+     */
     fun setStableArea(rect: Rect?) {
         stable = rect?.takeIf { !it.isEmpty }?.let(::Rect)
+    }
+
+    /** Zone visible (Android Auto `onVisibleAreaChanged`), utilisée si aucune zone stable n'est connue. */
+    fun setVisibleArea(rect: Rect?) {
+        visible = rect?.takeIf { !it.isEmpty }?.let(::Rect)
+    }
+
+    /** Zone où le tableau de bord est mis en page : stable, sinon visible, sinon toute la surface. */
+    fun contentArea(): Box {
+        val r = stable ?: visible
+        return r?.let { Box(it.left.toFloat(), it.top.toFloat(), it.right.toFloat(), it.bottom.toFloat()) }
+            ?: Box(0f, 0f, width.toFloat(), height.toFloat())
     }
 
     fun start() { running = true; schedule() }
@@ -49,8 +65,7 @@ class DashboardSurfaceDriver(
     override fun doFrame(frameTimeNanos: Long) {
         val s = surface
         if (!running || s == null || !s.isValid || width <= 0 || height <= 0) return
-        val area = stable?.let { Box(it.left.toFloat(), it.top.toFloat(), it.right.toFloat(), it.bottom.toFloat()) }
-            ?: Box(0f, 0f, width.toFloat(), height.toFloat())
+        val area = contentArea()
         val frame = frames(frameTimeNanos / 1_000_000)
         try {
             val canvas = s.lockHardwareCanvas()

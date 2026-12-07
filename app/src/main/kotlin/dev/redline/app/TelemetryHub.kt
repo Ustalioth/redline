@@ -43,8 +43,15 @@ class TelemetryHub(private val context: Context) {
     @Volatile var engine: TelemetryEngine? = null
         private set
 
+    private var clients = 0
+
+    /**
+     * Un écran (téléphone, voiture) commence à utiliser les données. Le moteur démarre au
+     * premier client et s'arrête quand le dernier s'en va.
+     */
     @Synchronized
-    fun start() {
+    fun acquire() {
+        clients++
         if (job?.isActive == true) return
         val transport: ObdTransport = FakeElm(SimulatedVehicle(Clock.SYSTEM), name = "Simulateur", latencyMs = 45)
         val e = TelemetryEngine(transport, config, Clock.SYSTEM)
@@ -53,21 +60,29 @@ class TelemetryHub(private val context: Context) {
     }
 
     @Synchronized
-    fun stop() {
-        job?.cancel()
-        job = null
+    fun release() {
+        clients = (clients - 1).coerceAtLeast(0)
+        if (clients == 0) {
+            job?.cancel()
+            job = null
+        }
     }
 
     /**
      * Source d'images pour un écran. Chaque écran a son propre animateur (état d'animation
-     * indépendant), alimenté par le même moteur. À appeler depuis le thread de rendu.
+     * indépendant), alimenté par le même moteur. À utiliser depuis le thread de rendu.
      */
-    fun newFrameSource(): (Long) -> DashboardFrame {
-        val animator = DashboardAnimator(settings)
-        return { now ->
+    fun newFrameSource() = FrameSource()
+
+    inner class FrameSource {
+        private val animator = DashboardAnimator(settings)
+
+        fun frame(nowMs: Long): DashboardFrame {
             animator.updateSettings(settings)
             engine?.let { animator.onData(it.data.value, it.status.value) }
-            animator.frame(now)
+            return animator.frame(nowMs)
         }
+
+        fun resetPeaks() = animator.resetPeaks()
     }
 }

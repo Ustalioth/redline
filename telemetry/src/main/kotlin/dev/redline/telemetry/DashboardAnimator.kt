@@ -48,6 +48,12 @@ class DashboardAnimator(settings: DashboardSettings = DashboardSettings()) {
         lastPushedKey = null
     }
 
+    /** Remet les repères de pic sur la position actuelle des aiguilles. */
+    fun resetPeaks() {
+        power.resetPeak()
+        torque.resetPeak()
+    }
+
     fun onData(data: VehicleData, link: LinkStatus) {
         this.data = data
         this.link = link

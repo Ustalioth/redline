@@ -73,6 +73,8 @@ class ScreenshotTest {
         // Simule une barre d'actions de la NavigationTemplate à droite.
         shoot("car_1920x720_night", 1920, 720, fullLoadFrame(), stable = Box(0f, 0f, 1800f, 720f))
 
+    @Test fun `voiture DHU default_wide 1280x500`() = shoot("car_1280x500_wide", 1280, 500, fullLoadFrame())
+
     @Test fun `voiture jour`() = shoot("car_800x480_day", 800, 480, fullLoadFrame(), DashTheme.DAY)
 
     @Test fun `voiture moteur froid`() = shoot("car_1280x720_cold", 1280, 720, coldFrame(), source = "OBD")
