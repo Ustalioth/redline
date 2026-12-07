@@ -53,12 +53,75 @@ class TelemetryHub(private val context: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var job: Job? = null
 
-    val config: CompiledConfig by lazy {
-        DataSourceConfig.load(context.assets.open("datasources.json").bufferedReader().use { it.readText() })
+    val settingsStore = SettingsStore(context)
+
+    @Volatile var settings: DashboardSettings = settingsStore.load()
+        private set
+
+    fun updateSettings(s: DashboardSettings) {
+        settingsStore.save(s)
+        settings = s
     }
 
-    @Volatile var settings = DashboardSettings()
+    // ---- Fichier de sources de données ------------------------------------------------
+
+    /**
+     * Fichier de config modifiable : `Android/data/dev.redline.app/files/datasources.json`
+     * (accessible par `adb push`). S'il existe et qu'il est valide, il remplace celui de l'APK.
+     */
+    val overrideFile: java.io.File get() = java.io.File(context.getExternalFilesDir(null) ?: context.filesDir, CONFIG_FILE)
+
+    /** Problèmes du fichier personnalisé (s'il est invalide, la config intégrée est utilisée). */
+    @Volatile var configError: String? = null
         private set
+
+    @Volatile var configFromOverride = false
+        private set
+
+    @Volatile private var _config: CompiledConfig? = null
+
+    val config: CompiledConfig
+        get() = _config ?: synchronized(this) { _config ?: loadConfig().also { _config = it } }
+
+    fun builtInConfigText(): String = context.assets.open(CONFIG_FILE).bufferedReader().use { it.readText() }
+
+    private fun loadConfig(): CompiledConfig {
+        configError = null
+        configFromOverride = false
+        val file = overrideFile
+        if (file.exists()) {
+            try {
+                val text = file.readText()
+                val parsed = DataSourceConfig.parse(text)
+                val compiled = DataSourceConfig.compile(parsed)
+                DataSourceConfig.warnings(parsed).forEach { log("config : $it") }
+                configFromOverride = true
+                log("config : fichier personnalisé ${file.path}")
+                return compiled
+            } catch (e: Exception) {
+                configError = e.message ?: e.toString()
+                log("config personnalisée invalide, config intégrée utilisée : $configError")
+            }
+        }
+        return DataSourceConfig.load(builtInConfigText())
+    }
+
+    /** Vérifie un texte de config sans l'appliquer. Renvoie `null` s'il est valide, sinon le problème. */
+    fun checkConfig(text: String): String? = try {
+        DataSourceConfig.compile(DataSourceConfig.parse(text)); null
+    } catch (e: Exception) {
+        e.message ?: e.toString()
+    }
+
+    /** Relit la config (fichier personnalisé ou intégrée) et redémarre le moteur s'il tournait. */
+    @Synchronized
+    fun reloadConfig() {
+        _config = loadConfig()
+        if (job?.isActive == true) {
+            stopEngine()
+            startEngine()
+        }
+    }
 
     val mode: Mode get() = runCatching { Mode.valueOf(prefs.getString(KEY_MODE, null)!!) }.getOrDefault(Mode.SIMULATION)
 
@@ -173,6 +236,7 @@ class TelemetryHub(private val context: Context) {
     }
 
     private companion object {
+        const val CONFIG_FILE = "datasources.json"
         const val KEY_MODE = "mode"
         const val KEY_ADDRESS = "dongle_address"
         const val KEY_NAME = "dongle_name"

@@ -12,6 +12,8 @@ import dev.redline.obd.elm.ConnectionLostException
 import dev.redline.obd.elm.ElmResponse
 import dev.redline.obd.elm.ElmSession
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Boucle de polling d'une session initialisée.
@@ -38,6 +40,12 @@ internal class Poller(
     private val sink: (String, Sample) -> Unit,
     private val log: (String) -> Unit,
     private val onRate: (Double) -> Unit,
+    /** Polling suspendu (console debug) : on n'envoie rien, sans conclure à un contact coupé. */
+    private val paused: () -> Boolean = { false },
+    /** Une commande AT manuelle a pu changer l'en-tête : le renvoyer avant la prochaine requête. */
+    private val consumeHeaderDirty: () -> Boolean = { false },
+    /** Verrou partagé avec la console : un tour de polling ne s'intercale jamais dans une séquence manuelle. */
+    private val busLock: Mutex = Mutex(),
 ) {
     private inner class Runtime(val signal: CompiledSignal, val candidates: List<CompiledSource>) {
         var index = 0
@@ -133,34 +141,12 @@ internal class Poller(
 
     suspend fun run() {
         while (true) {
-            val now = clock.nowMs()
-            val due = needed.filter { rt ->
-                when {
-                    rt.signal.once -> !rt.gotOnce && now >= rt.nextDueMs
-                    rt.signal.pollMs == 0L -> true
-                    else -> now >= rt.nextDueMs
-                }
+            if (paused()) {
+                lastVehicleReplyMs = clock.nowMs()
+                delay(PAUSE_POLL_MS)
+                continue
             }
-            val fastPids = due.filter { it.source is CompiledSource.Pid && it.signal.pollMs == 0L && !it.signal.once }
-            val slowPids = due.filter { it.source is CompiledSource.Pid } - fastPids.toSet()
-            val fastOthers = due.filter { it.source !is CompiledSource.Pid && it.signal.pollMs == 0L && !it.signal.once }
-            val slowOther = (due - fastPids.toSet() - slowPids.toSet() - fastOthers.toSet()).minByOrNull { it.nextDueMs }
-
-            var requests = 0
-            if (multiPid) {
-                val pids = fastPids + slowPids
-                pids.chunked(MAX_PIDS_PER_REQUEST).forEachIndexed { i, group ->
-                    // Les groupes supplémentaires (rares) ne passent qu'un tour sur deux pour ne pas freiner les jauges.
-                    if (i == 0 || fastPids.isEmpty() || fastCycles % 2 == 0) { pollPids(group); requests++ }
-                }
-            } else {
-                fastPids.forEach { pollPids(listOf(it)); requests++ }
-                slowPids.minByOrNull { it.nextDueMs }?.let { pollPids(listOf(it)); requests++ }
-            }
-            fastOthers.forEach { pollOther(it); requests++ }
-            slowOther?.let { pollOther(it); requests++ }
-
-            if (fastPids.isNotEmpty() || fastOthers.isNotEmpty()) countFastCycle()
+            val requests = busLock.withLock { pollOnce() }
             if (requests == 0) delay(IDLE_DELAY_MS)
 
             val silentFor = clock.nowMs() - lastVehicleReplyMs
@@ -169,6 +155,40 @@ internal class Poller(
                 return
             }
         }
+    }
+
+    /** Un tour de polling ; renvoie le nombre de requêtes envoyées. */
+    private suspend fun pollOnce(): Int {
+        if (consumeHeaderDirty()) currentHeader = HEADER_UNKNOWN
+        val now = clock.nowMs()
+        val due = needed.filter { rt ->
+            when {
+                rt.signal.once -> !rt.gotOnce && now >= rt.nextDueMs
+                rt.signal.pollMs == 0L -> true
+                else -> now >= rt.nextDueMs
+            }
+        }
+        val fastPids = due.filter { it.source is CompiledSource.Pid && it.signal.pollMs == 0L && !it.signal.once }
+        val slowPids = due.filter { it.source is CompiledSource.Pid } - fastPids.toSet()
+        val fastOthers = due.filter { it.source !is CompiledSource.Pid && it.signal.pollMs == 0L && !it.signal.once }
+        val slowOther = (due - fastPids.toSet() - slowPids.toSet() - fastOthers.toSet()).minByOrNull { it.nextDueMs }
+
+        var requests = 0
+        if (multiPid) {
+            val pids = fastPids + slowPids
+            pids.chunked(MAX_PIDS_PER_REQUEST).forEachIndexed { i, group ->
+                // Les groupes supplémentaires (rares) ne passent qu'un tour sur deux pour ne pas freiner les jauges.
+                if (i == 0 || fastPids.isEmpty() || fastCycles % 2 == 0) { pollPids(group); requests++ }
+            }
+        } else {
+            fastPids.forEach { pollPids(listOf(it)); requests++ }
+            slowPids.minByOrNull { it.nextDueMs }?.let { pollPids(listOf(it)); requests++ }
+        }
+        fastOthers.forEach { pollOther(it); requests++ }
+        slowOther?.let { pollOther(it); requests++ }
+
+        if (fastPids.isNotEmpty() || fastOthers.isNotEmpty()) countFastCycle()
+        return requests
     }
 
     private suspend fun exec(cmd: String): ElmResponse {
@@ -307,5 +327,8 @@ internal class Poller(
         const val MULTI_PID_STRIKES = 2
         const val MAX_CONSECUTIVE_TIMEOUTS = 5
         const val RATE_WINDOW_MS = 1_000L
+        const val PAUSE_POLL_MS = 100L
+        /** Valeur sentinelle : en-tête inconnu, à renvoyer quoi qu'il arrive. */
+        private const val HEADER_UNKNOWN = "?"
     }
 }

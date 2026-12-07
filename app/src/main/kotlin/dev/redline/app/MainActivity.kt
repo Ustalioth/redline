@@ -36,7 +36,8 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback {
 
         renderer = DashboardRenderer(DashFonts.load(this))
         frames = hub.newFrameSource()
-        driver = DashboardSurfaceDriver(renderer, frames::frame)
+        // Les réglages (échelles) sont relus à chaque image : un changement s'applique tout de suite.
+        driver = DashboardSurfaceDriver(renderer) { now -> renderer.settings = hub.settings; frames.frame(now) }
         surfaceView = SurfaceView(this)
         surfaceView.holder.addCallback(this)
         surfaceView.setOnClickListener { showMenu() }
@@ -52,12 +53,14 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback {
     }
 
     private fun showMenu() {
-        val items = arrayOf("Connexion au dongle…", "Remettre les pics à zéro")
+        val items = arrayOf("Connexion au dongle…", "Console debug…", "Réglages…", "Remettre les pics à zéro")
         android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
             .setItems(items) { _, which ->
                 when (which) {
                     0 -> startActivity(android.content.Intent(this, ConnectionActivity::class.java))
-                    1 -> frames.resetPeaks()
+                    1 -> startActivity(android.content.Intent(this, ConsoleActivity::class.java))
+                    2 -> startActivity(android.content.Intent(this, SettingsActivity::class.java))
+                    3 -> frames.resetPeaks()
                 }
             }
             .show()
@@ -93,7 +96,11 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback {
     }
 
     private fun applyTheme(config: Configuration) {
-        val night = (config.uiMode and Configuration.UI_MODE_NIGHT_MASK) != Configuration.UI_MODE_NIGHT_NO
+        val night = when (hub.settingsStore.phoneTheme) {
+            SettingsStore.PhoneTheme.DAY -> false
+            SettingsStore.PhoneTheme.NIGHT -> true
+            SettingsStore.PhoneTheme.AUTO -> (config.uiMode and Configuration.UI_MODE_NIGHT_MASK) != Configuration.UI_MODE_NIGHT_NO
+        }
         renderer.theme = if (night) DashTheme.NIGHT else DashTheme.DAY
     }
 

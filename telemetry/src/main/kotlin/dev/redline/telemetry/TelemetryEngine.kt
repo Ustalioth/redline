@@ -13,6 +13,7 @@ import dev.redline.obd.transport.ObdConnection
 import dev.redline.obd.transport.ObdTransport
 import dev.redline.obd.transport.TransportException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
@@ -24,6 +25,9 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import dev.redline.obd.transport.CommandGuard
 
 /**
  * Orchestration complète : connexion → initialisation → découverte → polling, avec
@@ -55,6 +59,14 @@ class TelemetryEngine(
     val events: SharedFlow<String> = _events.asSharedFlow()
 
     @Volatile private var session: ElmSession? = null
+
+    /** Suspend le polling (console debug) sans couper la connexion. */
+    @Volatile var pollingPaused: Boolean = false
+
+    @Volatile private var headerDirty = false
+
+    /** Partagé avec le poller : la console prend le bus le temps d'une séquence. */
+    private val busLock = Mutex()
 
     /** PID supportés lors de la dernière découverte. */
     @Volatile var supportedPids: Set<Int> = emptySet()
@@ -120,6 +132,9 @@ class TelemetryEngine(
                         sink = { id, sample -> _data.update { it.with(id, sample) } },
                         log = ::log,
                         onRate = { hz -> if (_status.value is LinkStatus.Polling) _status.value = polling.copy(fastRateHz = hz) },
+                        paused = { pollingPaused },
+                        consumeHeaderDirty = { headerDirty.also { headerDirty = false } },
+                        busLock = busLock,
                     ).run()
                     // Retour du poller = véhicule muet : on réinitialise pour confirmer.
                 }
@@ -128,17 +143,31 @@ class TelemetryEngine(
     }
 
     /**
-     * Requête brute (console debug), exécutée entre deux requêtes de polling.
+     * Requête brute (console debug), exécutée entre deux tours de polling.
      * La commande passe par la liste blanche : une commande interdite lève
      * [dev.redline.obd.transport.ForbiddenCommandException] sans rien envoyer.
      */
-    suspend fun sendRaw(command: String, timeoutMs: Long = 2_000): ElmResponse {
+    suspend fun sendRaw(command: String, timeoutMs: Long = 2_000): ElmResponse =
+        sendSequence(listOf(command), timeoutMs).single().second
+
+    /**
+     * Séquence atomique (ex. `ATSH7E0`, `ATCRA7E8`, `22ABCD`) : le polling ne s'intercale pas.
+     * **Toutes** les commandes sont contrôlées avant d'en envoyer une seule. Après une commande
+     * AT, le poller renvoie ses propres en-têtes avant sa prochaine requête.
+     */
+    suspend fun sendSequence(commands: List<String>, timeoutMs: Long = 2_000): List<Pair<String, ElmResponse>> {
+        val guarded = commands.map(CommandGuard::require)
         val s = session ?: throw TransportException("dongle non connecté")
-        return try {
-            s.execute(command, timeoutMs)
-        } catch (e: ConnectionLostException) {
-            throw TransportException("connexion perdue", e)
-        }
+        // Jamais sur le thread de l'appelant (l'UI) : les échanges ont leurs propres délais.
+        return withContext(Dispatchers.Default) { busLock.withLock {
+            try {
+                guarded.map { cmd -> cmd.text to s.execute(cmd, timeoutMs) }
+            } catch (e: ConnectionLostException) {
+                throw TransportException("connexion perdue", e)
+            } finally {
+                if (guarded.any { it.isAt }) headerDirty = true
+            }
+        } }
     }
 
     private fun log(message: String) {

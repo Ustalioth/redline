@@ -53,7 +53,7 @@ class DashSession : Session(), DefaultLifecycleObserver {
             sourceLabel = ctx.hub.mode.label
         }
         frames = ctx.hub.newFrameSource()
-        driver = DashboardSurfaceDriver(renderer, frames::frame)
+        driver = DashboardSurfaceDriver(renderer) { now -> renderer.settings = ctx.hub.settings; frames.frame(now) }
         ctx.hub.acquire()
         dev.redline.app.TelemetryService.startIfNeeded(ctx)
         lifecycle.addObserver(this)

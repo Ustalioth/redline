@@ -46,6 +46,18 @@
             android:exported="false"
             android:label="Connexion" />
 
+        <activity
+            android:name=".ConsoleActivity"
+            android:exported="false"
+            android:label="Console"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".SettingsActivity"
+            android:exported="false"
+            android:label="Réglages"
+            android:windowSoftInputMode="adjustResize" />
+
         <service
             android:name=".TelemetryService"
             android:exported="false"
