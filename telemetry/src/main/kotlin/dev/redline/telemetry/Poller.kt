@@ -203,20 +203,39 @@ internal class Poller(
         return r
     }
 
+    /** `null` = état laissé par l'initialisation (7DF, pas de filtre). */
     private suspend fun useHeader(header: String?, rxHeader: String?) {
-        val target = header ?: defaultHeader
-        if (currentHeader == target || (currentHeader == null && header == null)) return
-        exec("ATSH$target")
+        val key = header?.let { "$it/${rxHeader.orEmpty()}" }
+        if (currentHeader == key) return
+        exec("ATSH${header ?: defaultHeader}")
         exec(if (header != null && rxHeader != null) "ATCRA$rxHeader" else "ATCRA")
-        currentHeader = if (header == null) null else target
+        currentHeader = key
+    }
+
+    /** Calculateur moteur adressé directement (11 bits seulement) ; abandonné s'il ne répond pas. */
+    private var ecuHeader: String? = config.elm.ecuHeader?.uppercase()?.takeIf { session.canIdBits == 11 && it.length == 3 }
+    private var ecuConfirmed = false
+    private var ecuStrikes = 0
+
+    private suspend fun useObdHeader() = useHeader(ecuHeader, config.elm.ecuRxHeader?.uppercase())
+
+    private fun ecuReply(ok: Boolean) {
+        val h = ecuHeader ?: return
+        if (ecuConfirmed) return
+        if (ok) { ecuConfirmed = true; log("mode 01 adressé au calculateur $h"); return }
+        if (++ecuStrikes >= ECU_STRIKES) {
+            ecuHeader = null
+            log("le calculateur $h ne répond pas en mode 01 : retour à la requête générale 7DF")
+        }
     }
 
     private suspend fun pollPids(group: List<Runtime>) {
-        useHeader(null, null)
+        useObdHeader()
         val pids = group.map { (it.source as CompiledSource.Pid).pid }
         val cmd = "01" + pids.joinToString("") { "%02X".format(it) }
         val r = exec(cmd)
         val now = clock.nowMs()
+        if (r is ElmResponse.Data) ecuReply(true) else if (r is ElmResponse.Error) ecuReply(false)
         if (r !is ElmResponse.Data) {
             if (group.size > 1) {
                 // Le regroupement est-il en cause ? On interroge chaque PID seul.
@@ -372,6 +391,7 @@ internal class Poller(
         const val MAX_CONSECUTIVE_TIMEOUTS = 5
         const val RATE_WINDOW_MS = 1_000L
         const val PAUSE_POLL_MS = 100L
+        const val ECU_STRIKES = 3
         const val FROZEN_REF_SPREAD = 1_000.0
         const val FROZEN_VALUE_SPREAD = 0.5
         /** Valeur sentinelle : en-tête inconnu, à renvoyer quoi qu'il arrive. */

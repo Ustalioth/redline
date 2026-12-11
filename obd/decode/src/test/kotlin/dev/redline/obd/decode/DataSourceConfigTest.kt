@@ -41,9 +41,13 @@ class DataSourceConfigTest {
         val cfg = DataSourceConfig.load(shipped)
         val pct = (cfg["torque_actual_pct"]!!.sources[0] as CompiledSource.Pid).formula.evaluate(Hex.decode("8C"))
         val ref = (cfg["torque_ref"]!!.sources[0] as CompiledSource.Pid).formula.evaluate(Hex.decode("01AE"))
-        val torque = (cfg["torque"]!!.sources[0] as CompiledSource.Derived).formula
+        val torque = Formula.parse("torque_actual_pct/100*torque_ref")
             .evaluate(variables = mapOf("torque_actual_pct" to pct, "torque_ref" to ref))
         assertEquals(64.5, torque, 1e-9) // 15 % de 430 Nm
+        // Talisman : 0162 inutilisable, le couple livré est l'estimation par la charge.
+        val est = (cfg["torque"]!!.sources[0] as CompiledSource.Derived).formula
+        assertEquals(setOf("engine_load", "rpm"), est.dependencies)
+        assertEquals(0.15 * 400, est.evaluate(variables = mapOf("engine_load" to 15.0, "rpm" to 2000.0)), 1e-9)
     }
 
     @Test fun `source UDS activee avec TODO refusee`() {

@@ -29,6 +29,14 @@ data class ElmSettings(
     val timeoutMs: Long = 500,
     /** Regrouper plusieurs PID mode 01 dans une requête (CAN uniquement). */
     val multiPid: Boolean = true,
+    /**
+     * Calculateur moteur interrogé directement pour le mode 01 (`ATSH`), au lieu de la requête
+     * générale 7DF à laquelle tous les calculateurs répondent (moteur, boîte…). `null` = 7DF.
+     * Repli automatique sur 7DF si ce calculateur ne répond pas.
+     */
+    val ecuHeader: String? = null,
+    /** Réponses acceptées (`ATCRA`) avec [ecuHeader], ex. "7E8". */
+    val ecuRxHeader: String? = null,
 )
 
 @Serializable
@@ -170,6 +178,9 @@ object DataSourceConfig {
             CompiledSignal(s.id, s.unit, s.pollMs, s.once, s.mustVaryWith, sources)
         }
 
+        file.elm.ecuHeader?.let { if (!HEADER.matches(it.uppercase())) problems += "elm.ecuHeader '$it' invalide" }
+        file.elm.ecuRxHeader?.let { if (!HEADER.matches(it.uppercase())) problems += "elm.ecuRxHeader '$it' invalide" }
+        if (file.elm.ecuRxHeader != null && file.elm.ecuHeader == null) problems += "elm.ecuRxHeader sans ecuHeader"
         detectCycles(compiled)?.let { problems += "dépendance circulaire : $it" }
         if (problems.isNotEmpty()) throw ConfigException(problems)
         return CompiledConfig(file.elm, compiled)

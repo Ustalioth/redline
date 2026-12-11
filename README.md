@@ -249,6 +249,7 @@ Renault n'est inventé : les sources UDS sont présentes mais désactivées, ave
 | Champ | Rôle |
 |---|---|
 | `elm.protocol` | protocole forcé (`ATSP6` = CAN 11 bits 500 kbit/s) ; `fallbackProtocol` en cas d'échec (`0` = auto) |
+| `elm.ecuHeader` / `ecuRxHeader` | calculateur interrogé directement en mode 01 (`7E0`/`7E8` = moteur) : sur la Talisman, trois calculateurs répondent à la requête générale `7DF` avec des valeurs différentes. Repli automatique sur `7DF` si le moteur ne répond pas |
 | `elm.multiPid` | regrouper plusieurs PID mode 01 par requête (désactivé automatiquement si la voiture refuse) |
 | `id` | identifiant ; le tableau de bord utilise `rpm`, `torque`, `coolant`, `oil_temp`, `battery` |
 | `pollMs` | période souhaitée ; `0` = aussi souvent que possible |
@@ -293,7 +294,11 @@ est refusé avec la raison.
 6. Reporter `did`, `formula`, `header`, `rxHeader` dans `datasources.json` et passer
    `"enabled": true`.
 
-Pour le **couple**, le fichier livré essaie dans l'ordre :
+Sur la Talisman 2.0 Blue dCi, `0162` est annoncé mais renvoie toujours `7D` (0 %) : les deux
+premières sources ci-dessous sont donc désactivées dans le fichier livré, et le couple est
+**estimé** par la charge `0104` du calculateur moteur.
+
+Pour le **couple**, le fichier essaie dans l'ordre (sources activées seulement) :
 
 1. `0162 × 0163` (couple réel en % × couple de référence), PID standard ;
 2. `0162 × 400 Nm` si la voiture donne `0162` mais pas `0163` ;

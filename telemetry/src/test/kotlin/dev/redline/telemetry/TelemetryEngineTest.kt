@@ -23,12 +23,17 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class TelemetryEngineTest {
 
-    private val shipped: CompiledConfig = DataSourceConfig.load(File("../app/src/main/assets/datasources.json").readText())
+    private val shippedText = File("../app/src/main/assets/datasources.json").readText()
+    private val shipped: CompiledConfig = DataSourceConfig.load(shippedText)
+    /** Config livrée avec les sources de couple standard (0162/0163) réactivées. */
+    private val standardTorque: CompiledConfig = DataSourceConfig.load(
+        shippedText.replace("\"enabled\": false,\n          \"formula\": \"torque_actual_pct", "\"enabled\": true,\n          \"formula\": \"torque_actual_pct")
+    )
 
     private class Rig(val elm: FakeElm, val vehicle: SimulatedVehicle, val engine: TelemetryEngine, val events: MutableList<String>, val updates: MutableMap<String, Int>)
 
     private fun TestScope.rig(
-        config: CompiledConfig = shipped,
+        config: CompiledConfig = standardTorque,
         wrap: (FakeElm.Vehicle) -> FakeElm.Vehicle = { it },
     ): Rig {
         val clock = Clock { testScheduler.currentTime }
@@ -247,6 +252,33 @@ class TelemetryEngineTest {
         assertTrue(r.events.count { "figée" in it } >= 2, r.events.joinToString("\n"))
         assertNotNull(r.engine.data.value["engine_load"], r.events.joinToString("\n"))
         r.assertTorqueFollows(r.events.joinToString("\n"))
+    }
+
+    @Test fun `config livree Talisman`() = runTest {
+        // Comme la vraie voiture : 0162 toujours à 0 %, et trois calculateurs qui répondent à 7DF,
+        // dont un avec une charge fausse. Seul le moteur (7E8) répond quand on l'adresse en 7E0.
+        val r = rig(shipped) { v ->
+            FakeElm.Vehicle { req, h ->
+                val engine = v.answer(req, h)
+                if (h != "7DF" || !req.startsWith("01") || engine !is Reply.Ecus) return@Vehicle engine
+                val p = engine.responses.first().second
+                val bogus = p.replace(Regex("^(41(?:0C....)?)04.."), "$1" + "0402").let { q -> if ("04" in req.chunked(2).drop(1)) q else q }
+                Reply.Ecus(listOf("7E9" to bogus, "7E8" to p, "7EA" to p))
+            }
+        }
+        testScheduler.advanceTimeBy(40_000)
+        assertTrue(r.events.any { "adressé au calculateur 7E0" in it }, r.events.joinToString("\n"))
+        assertTrue(r.elm.received.none { it == "0162" || it == "0163" })
+        assertNotNull(r.engine.data.value["engine_load"])
+        r.assertTorqueFollows(r.events.joinToString("\n"))
+    }
+
+    @Test fun `repli sur 7DF si le calculateur moteur ne repond pas`() = runTest {
+        val r = rig(shipped) { v -> FakeElm.Vehicle { req, h -> if (h == "7E0" && req.startsWith("01")) Reply.NO_DATA else v.answer(req, h) } }
+        testScheduler.advanceTimeBy(20_000)
+        assertTrue(r.events.any { "retour à la requête générale 7DF" in it }, r.events.joinToString("\n"))
+        assertNotNull(r.engine.data.value["rpm"])
+        assertNotNull(r.engine.data.value["torque"])
     }
 
     @Test fun `reponse multi-PID incomplete`() = runTest {

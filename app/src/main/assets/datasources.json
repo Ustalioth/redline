@@ -4,7 +4,9 @@
     "protocol": "6",
     "fallbackProtocol": "0",
     "timeoutMs": 500,
-    "multiPid": true
+    "multiPid": true,
+    "ecuHeader": "7E0",
+    "ecuRxHeader": "7E8"
   },
   "signals": [
     {
@@ -48,9 +50,15 @@
       "pollMs": 0,
       "mustVaryWith": "rpm",
       "sources": [
-        { "type": "derived", "formula": "torque_actual_pct/100*torque_ref" },
         {
           "type": "derived",
+          "enabled": false,
+          "formula": "torque_actual_pct/100*torque_ref",
+          "comment": "Talisman 2.0 Blue dCi : 0162 annoncé mais toujours 7D (0 %), même en accélérant. Désactivé."
+        },
+        {
+          "type": "derived",
+          "enabled": false,
           "formula": "torque_actual_pct/100*400",
           "comment": "PID 0162 sans 0163 : couple de référence supposé égal au couple maxi (400 Nm, Talisman 200 ch)."
         },

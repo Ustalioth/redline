@@ -32,14 +32,14 @@ class ConsoleAndSettingsTest {
 
         val r = engine.sendSequence(listOf("ATSH7E0", "ATCRA7E8", "22ABCD"))
         assertIs<ElmResponse.Data>(r.last().second)
-        val i = elm.received.lastIndexOf("ATSH7E0")
+        val i = elm.received.lastIndexOf("22ABCD") - 2
         assertEquals(listOf("ATSH7E0", "ATCRA7E8", "22ABCD"), elm.received.subList(i, i + 3), "aucune requête de polling intercalée")
 
         testScheduler.advanceTimeBy(2_000)
-        // Le polling a remis l'en-tête fonctionnel avant de reprendre le mode 01.
+        // Le polling a renvoyé ses en-têtes (calculateur moteur) avant de reprendre le mode 01.
         val after = elm.received.drop(i + 3)
-        assertEquals("ATSH7DF", after.first(), after.take(5).toString())
-        assertTrue(headersSeen.last { it.first.startsWith("01") }.second == "7DF")
+        assertEquals(listOf("ATSH7E0", "ATCRA7E8"), after.take(2), after.take(5).toString())
+        assertTrue(headersSeen.last { it.first.startsWith("01") }.second == "7E0")
     }
 
     @Test fun `sequence refusee en bloc si une commande est interdite`() = runTest {
