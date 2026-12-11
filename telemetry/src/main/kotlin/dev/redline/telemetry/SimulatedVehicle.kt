@@ -90,7 +90,8 @@ class SimulatedVehicle(
         fun u8(v: Double) = byteArrayOf(v.roundToInt().coerceIn(0, 255).toByte())
         fun u16(v: Double) = v.roundToInt().coerceIn(0, 65535).let { byteArrayOf((it shr 8).toByte(), it.toByte()) }
         return when (pid) {
-            0x04 -> u8(load.coerceAtLeast(0.0) * 255)
+            // Diesel (SAE J1979) : charge = couple / couple maxi au régime courant.
+            0x04 -> u8(torqueNm.coerceAtLeast(0.0) / fullLoadTorque(rpm) * 255)
             0x05 -> u8(coolantC + 40)
             0x0C -> u16(rpm * 4)
             0x0D -> u8(speedKmh)

@@ -55,7 +55,11 @@ internal class Poller(
         val source: CompiledSource? get() = candidates.getOrNull(index)
         val id get() = signal.id
 
+        /** Horodatage du dernier succès (pour détecter les réponses multi-PID incomplètes). */
+        var lastSuccessMs = Long.MIN_VALUE
+
         fun success(now: Long) {
+            lastSuccessMs = now
             failures = 0
             gotOnce = true
             nextDueMs = now + when {
@@ -230,11 +234,23 @@ internal class Poller(
         for (m in r.messages) {
             runCatching { StandardPids.splitMode01(m.payload) }.getOrNull()?.forEach { (pid, data) -> values.putIfAbsent(pid, data) }
         }
-                for (rt in group) {
+        val missing = mutableListOf<Runtime>()
+        for (rt in group) {
             val src = rt.source as CompiledSource.Pid
             val data = values[src.pid]
-            if (data == null) { rt.failure(now, "PID absent de la réponse"); continue }
+            if (data == null) { missing += rt; continue }
             emit(rt, now) { src.formula.evaluate(data) }
+        }
+        if (missing.isEmpty()) return
+        if (group.size == 1) { missing.forEach { it.failure(now, "PID absent de la réponse") }; return }
+        // Réponse multi-PID partielle (calculateur qui limite le nombre de PID par réponse) :
+        // on redemande les manquants seuls plutôt que d'abandonner leur source.
+        val successBefore = missing.map { it.lastSuccessMs }
+        missing.forEach { pollPids(listOf(it)) }
+        val recovered = missing.zip(successBefore).any { (rt, t) -> rt.lastSuccessMs != t }
+        if (recovered && ++multiFailures >= MULTI_PID_STRIKES) {
+            multiPid = false
+            log("réponses multi-PID incomplètes ($cmd) : passage en requêtes simples")
         }
     }
 

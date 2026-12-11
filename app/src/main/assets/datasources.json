@@ -34,11 +34,25 @@
       ]
     },
     {
+      "id": "engine_load",
+      "unit": "%",
+      "pollMs": 0,
+      "comment": "Charge calculée (SAE). Interrogée seulement si le couple est estimé à partir d'elle.",
+      "sources": [
+        { "type": "pid", "pid": "04", "formula": "A*100/255" }
+      ]
+    },
+    {
       "id": "torque",
       "unit": "Nm",
       "pollMs": 0,
       "sources": [
         { "type": "derived", "formula": "torque_actual_pct/100*torque_ref" },
+        {
+          "type": "derived",
+          "formula": "torque_actual_pct/100*400",
+          "comment": "PID 0162 sans 0163 : couple de référence supposé égal au couple maxi (400 Nm, Talisman 200 ch)."
+        },
         {
           "type": "uds",
           "enabled": false,
@@ -47,6 +61,11 @@
           "did": "TODO",
           "formula": "TODO",
           "comment": "Couple réel, calculateur d'injection. DID et formule à relever dans DDT4all. En-têtes 7E0/7E8 à confirmer."
+        },
+        {
+          "type": "derived",
+          "formula": "engine_load/100*min(400, min(max(150, 220+(rpm-1000)*0.24), 1403747/max(rpm, 500)))",
+          "comment": "ESTIMATION si le moteur n'expose pas le couple en standard. Diesel (SAE J1979) : charge 0104 = couple / couple maxi au régime courant. Courbe pleine charge approchée du 2.0 Blue dCi 200 ch : montée jusqu'à 400 Nm à 1750 tr/min, plateau, puis puissance plafonnée à 147 kW (1403747 = 147000*60/2π)."
         }
       ]
     },

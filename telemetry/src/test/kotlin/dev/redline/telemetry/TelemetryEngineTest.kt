@@ -168,6 +168,66 @@ class TelemetryEngineTest {
         assertTrue(r.events.any { "torque : calcul dérivé impossible" in it }, r.events.joinToString("\n"))
     }
 
+    /** Véhicule qui n'annonce aucun PID au-delà de 0x60 (ni 0162 ni 0163), config livrée telle quelle. */
+    private fun noTorquePids(v: FakeElm.Vehicle) = FakeElm.Vehicle { req, h ->
+        when (req) {
+            "0140" -> Reply.ecu("4140" + "40000010") // 0x42 et 0x5C, pas 0x60
+            "0160" -> Reply.NO_DATA
+            else -> if (req.startsWith("01") && req.chunked(2).drop(1).any { it == "62" || it == "63" }) Reply.NO_DATA else v.answer(req, h)
+        }
+    }
+
+    @Test fun `couple estime par la charge quand 0162 et 0163 manquent`() = runTest {
+        val r = rig(wrap = ::noTorquePids)
+        var checked = 0
+        repeat(40) {
+            testScheduler.advanceTimeBy(1_000)
+            val d = r.engine.data.value
+            val t = d.value("torque") ?: return@repeat
+            val real = r.vehicle.torqueNm
+            if (real > 50) {
+                assertTrue(kotlin.math.abs(t - real) < 0.2 * real + 30, "estimé $t, réel $real. Journal :\n" + r.events.joinToString("\n"))
+                checked++
+            }
+        }
+        assertTrue(checked > 5, "pas assez de points en charge : $checked\n" + r.events.joinToString("\n"))
+        assertNotNull(r.engine.data.value["engine_load"])
+        assertNull(r.engine.data.value["torque_actual_pct"])
+        assertTrue(r.events.any { "engine_load" in it && "0104" in it }, r.events.joinToString("\n"))
+    }
+
+    @Test fun `couple avec 0162 sans 0163`() = runTest {
+        val r = rig(wrap = { v ->
+            FakeElm.Vehicle { req, h ->
+                if (req.startsWith("01") && req.chunked(2).drop(1).any { it == "63" }) {
+                    if (req == "0163") Reply.NO_DATA
+                    else v.answer(req.chunked(2).filter { it != "63" }.joinToString(""), h)
+                } else v.answer(req, h)
+            }
+        })
+        testScheduler.advanceTimeBy(20_000)
+        val d = r.engine.data.value
+        assertNull(d["torque_ref"])
+        assertNotNull(d["torque_actual_pct"], r.events.joinToString("\n"))
+        assertTrue(kotlin.math.abs(d.value("torque")!! - r.vehicle.torqueNm) < 60, r.events.joinToString("\n"))
+        assertNull(d["engine_load"], "0104 inutile ici")
+    }
+
+    @Test fun `reponse multi-PID incomplete`() = runTest {
+        // Calculateur qui ne répond qu'au premier PID d'une requête groupée.
+        val r = rig(wrap = { v ->
+            FakeElm.Vehicle { req, h ->
+                if (req.startsWith("01") && req.length > 4 && req.substring(2, 4) !in setOf("00", "20", "40", "60")) v.answer(req.substring(0, 4), h)
+                else v.answer(req, h)
+            }
+        })
+        testScheduler.advanceTimeBy(20_000)
+        val d = r.engine.data.value
+        listOf("rpm", "torque", "coolant", "oil_temp").forEach { assertNotNull(d[it], "$it absent\n" + r.events.joinToString("\n")) }
+        assertTrue(r.events.none { "abandonnée" in it }, r.events.joinToString("\n"))
+        assertTrue(r.events.any { "multi-PID incomplètes" in it })
+    }
+
     @Test fun `console debug passe par la liste blanche`() = runTest {
         val r = rig()
         testScheduler.advanceTimeBy(5_000)

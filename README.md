@@ -292,10 +292,20 @@ est refusé avec la raison.
 6. Reporter `did`, `formula`, `header`, `rxHeader` dans `datasources.json` et passer
    `"enabled": true`.
 
-Pour le **couple**, deux possibilités dans le fichier livré : `torque` calculé à partir des PID
-standard `0162 × 0163`, puis une source UDS de repli. Si DDT4all donne directement le couple en
-Nm, compléter la source UDS de `torque`. Si la donnée est un pourcentage, on peut aussi ajouter
-un signal intermédiaire et une source `derived`.
+Pour le **couple**, le fichier livré essaie dans l'ordre :
+
+1. `0162 × 0163` (couple réel en % × couple de référence), PID standard ;
+2. `0162 × 400 Nm` si la voiture donne `0162` mais pas `0163` ;
+3. la source UDS Renault (désactivée tant que le DID n'est pas relevé) ;
+4. **estimation** : charge `0104` × courbe pleine charge approchée du 2.0 Blue dCi 200 ch
+   (400 Nm de 1750 à ~3000 tr/min, puissance plafonnée à 147 kW). Sur un diesel, la norme
+   SAE définit la charge comme le couple divisé par le couple maxi au régime courant :
+   l'ordre de grandeur est bon, mais ce n'est pas une mesure. Pour la version 160 ch,
+   remplacer `400` par `360` et `147000` par `118000` (soit `1126761`).
+
+Le journal de l'écran Connexion indique la source retenue (`torque : source calcul …`).
+Si DDT4all donne directement le couple en Nm, compléter la source UDS de `torque` : elle passe
+alors avant l'estimation.
 
 ### Appliquer un fichier modifié sans recompiler
 
@@ -343,7 +353,7 @@ Plan détaillé et choix techniques : [docs/PLAN.md](docs/PLAN.md).
 
 | Symptôme | Piste |
 |---|---|
-| Redline n'apparaît pas dans Android Auto | *Sources inconnues* non coché (voir plus haut) ; réinstaller puis rebrancher le téléphone |
+| Redline n'apparaît pas dans Android Auto | *Sources inconnues* non coché (voir plus haut) ; vérifier *Personnaliser le lanceur* ; installer l'APK **debug** ; rebrancher le téléphone (ou couper/remettre le contact) après l'installation |
 | « aucun dongle choisi » | choisir le dongle dans *Connexion au dongle…* |
 | « permission Bluetooth non accordée » | *Connexion* → *Autoriser le Bluetooth* |
 | « connexion SPP impossible » | dongle non appairé, déjà utilisé par une autre app, ou endormi (le rebrancher) ; essayer en BLE |
@@ -351,7 +361,8 @@ Plan détaillé et choix techniques : [docs/PLAN.md](docs/PLAN.md).
 | Véhicule en veille alors que le contact est mis | protocole : vérifier `ATDPN` dans la console ; essayer `"protocol": "0"` (auto) |
 | `NO DATA` sur un DID | DID non supporté (`NRC 31`), mauvais en-tête (`header`/`rxHeader`), ou calculateur endormi |
 | Jauges lentes (peu de Hz) | normal si le multi-PID est refusé ou si le couple passe en UDS ; limiter les signaux rapides |
-| Couple/puissance à 0 | PID `0162`/`0163` non supportés : compléter la source UDS de `torque` |
+| Couple/puissance absents ou à 0 | PID `0162`/`0163` non supportés : le couple est estimé via `0104` (voir le journal) ; pour une vraie mesure, compléter la source UDS de `torque` |
+| Une valeur manque alors que son PID est supporté | réponse multi-PID incomplète : l'app redemande le PID seul puis passe en requêtes simples (`réponses multi-PID incomplètes` dans le journal) |
 
 ## Licences
 
