@@ -39,6 +39,11 @@ data class SignalConfig(
     val pollMs: Long = 0,
     /** Lu une seule fois après la connexion (ex. couple de référence). */
     val once: Boolean = false,
+    /**
+     * Signal qui doit bouger quand celui-ci bouge (ex. "rpm" pour le couple) : si la source
+     * courante reste figée alors que ce signal varie fortement, elle est abandonnée.
+     */
+    val mustVaryWith: String? = null,
     val sources: List<SourceConfig>,
     val comment: String? = null,
 )
@@ -112,6 +117,7 @@ data class CompiledSignal(
     val unit: String,
     val pollMs: Long,
     val once: Boolean,
+    val mustVaryWith: String? = null,
     /** Sources activées uniquement, dans l'ordre de préférence. */
     val sources: List<CompiledSource>,
 )
@@ -160,7 +166,8 @@ object DataSourceConfig {
                 }
             }
             if (s.pollMs < 0) problems += "${s.id} : pollMs négatif"
-            CompiledSignal(s.id, s.unit, s.pollMs, s.once, sources)
+            if (s.mustVaryWith != null && s.mustVaryWith !in ids) problems += "${s.id} : mustVaryWith '${s.mustVaryWith}' inconnu"
+            CompiledSignal(s.id, s.unit, s.pollMs, s.once, s.mustVaryWith, sources)
         }
 
         detectCycles(compiled)?.let { problems += "dépendance circulaire : $it" }

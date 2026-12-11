@@ -148,6 +148,7 @@ class TelemetryEngineTest {
         val text = File("../app/src/main/assets/datasources.json").readText()
             .replace("\"did\": \"TODO\",\n          \"formula\": \"TODO\"", "\"did\": \"ABCD\",\n          \"formula\": \"A-40\"")
             .replace("\"enabled\": false,", "\"enabled\": true,")
+            .replace("\"mustVaryWith\": \"rpm\",", "") // DID de test constant
         val config = DataSourceConfig.load(text)
         val r = rig(config) { v ->
             FakeElm.Vehicle { req, h ->
@@ -211,6 +212,41 @@ class TelemetryEngineTest {
         assertNotNull(d["torque_actual_pct"], r.events.joinToString("\n"))
         assertTrue(kotlin.math.abs(d.value("torque")!! - r.vehicle.torqueNm) < 60, r.events.joinToString("\n"))
         assertNull(d["engine_load"], "0104 inutile ici")
+    }
+
+    /** Remplace les données d'un PID dans les réponses mode 01 du simulateur. */
+    private fun patchPid(v: FakeElm.Vehicle, pid: String, data: String) = FakeElm.Vehicle { req, h ->
+        val pids = if (req.startsWith("01")) req.chunked(2).drop(1) else emptyList()
+        if (pid !in pids || pids.any { it in setOf("00", "20", "40", "60") }) return@Vehicle v.answer(req, h)
+        val others = pids.filter { it != pid }
+        val base = if (others.isEmpty()) "41" else {
+            val r = v.answer("01" + others.joinToString(""), h) as? Reply.Ecus ?: return@Vehicle Reply.NO_DATA
+            r.responses.first().second
+        }
+        Reply.ecu(base + pid + data)
+    }
+
+    private fun Rig.assertTorqueFollows(context: String) {
+        val d = engine.data.value
+        val t = d.value("torque")
+        assertNotNull(t, context)
+        assertTrue(kotlin.math.abs(t - vehicle.torqueNm) < 0.2 * kotlin.math.abs(vehicle.torqueNm) + 40, "estimé $t, réel ${vehicle.torqueNm}\n$context")
+    }
+
+    @Test fun `couple de reference 0163 a zero`() = runTest {
+        val r = rig(wrap = { patchPid(it, "63", "0000") })
+        testScheduler.advanceTimeBy(60_000)
+        assertEquals(0.0, r.engine.data.value.value("torque_ref"))
+        assertTrue(r.events.any { "figée" in it }, r.events.joinToString("\n"))
+        r.assertTorqueFollows(r.events.joinToString("\n"))
+    }
+
+    @Test fun `couple 0162 bloque a 0 pourcent`() = runTest {
+        val r = rig(wrap = { patchPid(it, "62", "7D") })
+        testScheduler.advanceTimeBy(90_000)
+        assertTrue(r.events.count { "figée" in it } >= 2, r.events.joinToString("\n"))
+        assertNotNull(r.engine.data.value["engine_load"], r.events.joinToString("\n"))
+        r.assertTorqueFollows(r.events.joinToString("\n"))
     }
 
     @Test fun `reponse multi-PID incomplete`() = runTest {

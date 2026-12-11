@@ -296,6 +296,7 @@ internal class Poller(
     private fun publish(id: String, sample: Sample, depth: Int = 0) {
         latest[id] = sample
         sink(id, sample)
+        checkFrozen(id, sample.value)
         if (depth > 8) return
         for (rt in runtimes.values) {
             val src = rt.source as? CompiledSource.Derived ?: continue
@@ -306,6 +307,33 @@ internal class Poller(
             val value = try { src.formula.evaluate(variables = vars) } catch (e: FormulaException) { continue }
             publish(rt.id, Sample(value, deps.maxOf { it!!.timeMs }), depth + 1)
         }
+    }
+
+    /** Plages observées depuis l'activation de la source courante (valeur, signal de référence). */
+    private class Spread(var lo: Double, var hi: Double, var refLo: Double, var refHi: Double)
+    private val spreads = HashMap<String, Spread>()
+
+    /**
+     * Source figée : la valeur ne bouge pas alors que le signal de référence (régime) parcourt
+     * plus de [FROZEN_REF_SPREAD]. Typique d'un PID annoncé mais non renseigné (0163 à 0,
+     * 0162 bloqué) : on passe à la source suivante.
+     */
+    private fun checkFrozen(id: String, value: Double) {
+        val rt = runtimes[id] ?: return
+        val refId = rt.signal.mustVaryWith ?: return
+        val ref = latest[refId]?.value ?: return
+        val sp = spreads.getOrPut(id) { Spread(value, value, ref, ref) }
+        sp.lo = minOf(sp.lo, value); sp.hi = maxOf(sp.hi, value)
+        sp.refLo = minOf(sp.refLo, ref); sp.refHi = maxOf(sp.refHi, ref)
+        if (sp.refHi - sp.refLo < FROZEN_REF_SPREAD || sp.hi - sp.lo >= FROZEN_VALUE_SPREAD) return
+        val old = rt.source
+        spreads.remove(id)
+        rt.index++
+        rt.failures = 0
+        rt.nextDueMs = 0
+        log("$id : source ${describe(old)} figée à ${"%.1f".format(value)} alors que $refId varie de " +
+            "${sp.refLo.toInt()} à ${sp.refHi.toInt()} → " + (rt.source?.let(::describe) ?: "aucune autre source"))
+        rebuildNeeded()
     }
 
     private fun countFastCycle() {
@@ -344,6 +372,8 @@ internal class Poller(
         const val MAX_CONSECUTIVE_TIMEOUTS = 5
         const val RATE_WINDOW_MS = 1_000L
         const val PAUSE_POLL_MS = 100L
+        const val FROZEN_REF_SPREAD = 1_000.0
+        const val FROZEN_VALUE_SPREAD = 0.5
         /** Valeur sentinelle : en-tête inconnu, à renvoyer quoi qu'il arrive. */
         private const val HEADER_UNKNOWN = "?"
     }

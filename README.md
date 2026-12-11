@@ -253,6 +253,7 @@ Renault n'est inventé : les sources UDS sont présentes mais désactivées, ave
 | `id` | identifiant ; le tableau de bord utilise `rpm`, `torque`, `coolant`, `oil_temp`, `battery` |
 | `pollMs` | période souhaitée ; `0` = aussi souvent que possible |
 | `once` | lu une seule fois après la connexion (ex. `torque_ref`) |
+| `mustVaryWith` | signal qui doit faire bouger celui-ci (`"rpm"` pour le couple) : si la valeur reste figée alors que le régime parcourt plus de 1000 tr/min, la source est abandonnée au profit de la suivante (PID annoncé mais vide, ex. `0163` à 0) |
 | `sources` | liste **ordonnée** : la première source activée, supportée et qui répond est utilisée ; après 3 échecs, on passe à la suivante |
 
 Types de source :

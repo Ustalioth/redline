@@ -46,6 +46,7 @@
       "id": "torque",
       "unit": "Nm",
       "pollMs": 0,
+      "mustVaryWith": "rpm",
       "sources": [
         { "type": "derived", "formula": "torque_actual_pct/100*torque_ref" },
         {
